@@ -25,6 +25,9 @@ msg: Vídeos
 id: Clips
 msg: Clips
 
+id: Exit
+msg: Salir
+
 id: Twitch search: %s
 msg: Búsqueda en Twitch: %s
 
@@ -33,6 +36,9 @@ msg: Canal, categoría o enlace de Twitch
 
 id: Nothing found.
 msg: No se encontró nada.
+
+id: Twitch did not respond within 15 seconds. Reopen the catalog.
+msg: Twitch no respondió en 15 segundos. Vuelve a abrir el catálogo.
 
 id: Nothing here yet.
 msg: Aquí todavía no hay nada.

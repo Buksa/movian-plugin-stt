@@ -183,6 +183,7 @@ widget(container_z, {
           Yspacing: select($view.compact, 0, 0.74em);
           chaseFocus: true;
           $view.index = focusedIndex() + 1;
+          $self.model.prefetch = $view.total > 0 && $view.index > $view.total - 2 * $view.columns;
 
           cloner($self.model.nodes, container_z, {
             $clone.video = $self.type == "video";
@@ -338,6 +339,7 @@ widget(container_z, {
             });
           });
         });
+        fireEvent(deliverEvent($self.eventSink, "GridReady"));
         widget(label, {
           hidden: $view.total || (!$self.model.loading && !$self.model.metadata.notice);
           caption: select($self.model.loading, L(loading), $self.model.metadata.notice);
@@ -401,6 +403,7 @@ widget(container_z, {
         NAV("games", navGames, "skin://icons/ic_apps_48px.svg", navOpen("smarttwitchtv:categories"));
         NAV("videos", navVideos, "skin://icons/ic_local_movies_48px.svg", navOpen("smarttwitchtv:videos"));
         NAV("clips", navClips, "skin://icons/ic_movie_48px.svg", navOpen("smarttwitchtv:clips"));
+        NAV("exit", navExit, "skin://icons/ic_exit_to_app_48px.svg", navOpen("page:home"));
         space(1);
         widget(label, {
           alpha: $view.railText;

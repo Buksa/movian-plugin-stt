@@ -1,6 +1,7 @@
 'use strict';
 
 var pages = require('movian/page');
+var prop = require('movian/prop');
 var service = require('movian/service');
 var popup = require('native/popup');
 var favorites = require('movian/store').create('favorites');
@@ -152,6 +153,16 @@ function listItem(page, kind, node) {
     }
 }
 
+// Cached/local results can arrive before the GLW cloner subscribes.
+function paginate(page, more) {
+    function signal() {
+        if (page.asyncPaginator && !prop.isZombie(page.root)) page.haveMore(true);
+    }
+    page.onEvent('GridReady', signal);
+    page.asyncPaginator = more;
+    signal();
+}
+
 function attachCatalog(page, kind, batch, load) {
     var seen = Object.create(null);
     var cursors = Object.create(null);
@@ -169,25 +180,78 @@ function attachCatalog(page, kind, batch, load) {
         cursor = current.next;
         return added;
     }
-    function advance() {
-        while (cursor && !cursors[cursor]) {
-            cursors[cursor] = true;
-            var next = load(cursor);
-            if (!next) throw new Error(t('Twitch session ended. Log in again.'));
-            if (append(next)) return true;
-        }
+    var generation = account.generation();
+    var busy = false;
+    var waiting = false;
+    var buffered;
+    var skipped = 0;
+
+    function available() { return cursor && !cursors[cursor]; }
+    function stop(message) {
+        cursor = null;
+        buffered = null;
+        if (prop.isZombie(page.root)) return;
+        page.asyncPaginator = null;
+        if (message) page.metadata.notice = message;
+        page.haveMore(false);
+    }
+    function current() {
+        if (prop.isZombie(page.root)) return false;
+        if (generation === account.generation()) return true;
+        stop(t('Twitch session ended. Log in again.'));
         return false;
     }
-    if (!append(batch) && !advance()) page.metadata.notice = t('Nothing here yet.');
-    if (cursor && !cursors[cursor]) page.paginator = function() {
+
+    // Synchronous Helix calls release M7's JS context. A scroll during that
+    // interval joins the outstanding request rather than advancing twice.
+    function fetchNext() {
+        if (busy || buffered || !available() || !current()) return;
+        busy = true;
+        var token = cursor;
+        cursors[token] = true;
+        var timeout = setTimeout(function() {
+            if (cursor === token) stop(t('Twitch did not respond within 15 seconds. Reopen the catalog.'));
+        }, 15000);
         try {
-            advance();
-            return !!cursor && !cursors[cursor];
+            var result = load(token);
+            if (cursor !== token || !current()) return;
+            if (!result) return stop(t('Twitch session ended. Log in again.'));
+            buffered = result;
         } catch (e) {
-            page.metadata.notice = e.message || String(e);
-            return false;
+            if (cursor === token) stop(e.message || String(e));
+        } finally {
+            clearTimeout(timeout);
+            busy = false;
         }
-    };
+        if (buffered && waiting) consume();
+    }
+
+    function consume() {
+        if (!cursor || !current()) return;
+        waiting = true;
+        if (!buffered) return fetchNext();
+        var next = buffered;
+        buffered = null;
+        var added = append(next);
+        if (added) skipped = 0;
+        if (!available()) return stop();
+        if (!added) {
+            if (++skipped >= 8) return stop(t('Twitch API error'));
+            return fetchNext();
+        }
+        waiting = false;
+        page.haveMore(true);
+    }
+
+    var added = append(batch);
+    if (!added && !available()) page.metadata.notice = t('Nothing here yet.');
+    if (!available()) return;
+    paginate(page, consume);
+    if (!added) consume();
+    // Only fetch ahead on demand near the end, never chain speculative calls.
+    prop.subscribeValue(page.model.prefetch, function(nearEnd) {
+        if (nearEnd) fetchNext();
+    }, {autoDestroy: true});
 }
 
 function seconds(duration) {
@@ -271,7 +335,12 @@ function listing(page, name, kind, scope, key) {
         if (result.hasMore) page.metadata.notice = t('Log in to Twitch for more pages.');
         return false;
     }
-    if (appendBatch()) page.paginator = appendBatch;
+    if (appendBatch()) paginate(page, function() {
+        if (prop.isZombie(page.root)) return;
+        var more = appendBatch();
+        if (!more) page.asyncPaginator = null;
+        page.haveMore(more);
+    });
 }
 
 function searchRows(page, result, section, append) {

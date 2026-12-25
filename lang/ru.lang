@@ -25,6 +25,9 @@ msg: Записи
 id: Clips
 msg: Клипы
 
+id: Exit
+msg: Выход
+
 id: Twitch search: %s
 msg: Поиск Twitch: %s
 
@@ -33,6 +36,9 @@ msg: Канал, категория или ссылка Twitch
 
 id: Nothing found.
 msg: Ничего не найдено.
+
+id: Twitch did not respond within 15 seconds. Reopen the catalog.
+msg: Twitch не ответил за 15 секунд. Откройте каталог заново.
 
 id: Nothing here yet.
 msg: В этом разделе пока ничего нет.

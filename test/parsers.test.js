@@ -157,6 +157,79 @@ var links = {
 };
 Object.keys(links).forEach(function(link) { assert.strictEqual(sandbox.destination(link), links[link], link); });
 
+// Exercise the same grid lifecycle for a synchronous guest list and Helix.
+function grid() {
+    var page = {root: {}, metadata: {}, model: {}, titles: [], events: {},
+        onEvent: function(key, fn) { page.events[key] = fn; },
+        haveMore: function(value) { page.more = value; },
+        appendItem: function(url, kind, meta) {
+            page.titles.push(meta.title);
+            return {root: {metadata: meta}};
+        }};
+    return page;
+}
+var epoch = 1, timeout, nearEnd;
+sandbox.prop.isZombie = function(root) { return root.closed; };
+sandbox.prop.subscribeValue = function(_, callback) { nearEnd = callback; };
+sandbox.setTimeout = function(callback, delay) { timeout = callback; assert.equal(delay, 15000); };
+sandbox.clearTimeout = function() { timeout = null; };
+sandbox.account.generation = function() { return epoch; };
+sandbox.account.login = function() { return null; };
+sandbox.i18n.viewText = function() { return {}; };
+sandbox.t = function(key) { return key; };
+function games(slugs, next) {
+    return {nodes: slugs.map(function(slug) { return {slug: slug}; }), next: next};
+}
+sandbox.twitch.list = function() {
+    return games(Array.from({length: 51}, function(_, i) { return 'g' + i; }));
+};
+var catalog = grid();
+sandbox.listing(catalog, 'Games', 'games');
+assert.equal(catalog.titles.length, 24);
+catalog.more = false; // the cloner attached after the first batch
+catalog.events.GridReady();
+assert.equal(catalog.more, true);
+catalog.asyncPaginator();
+assert.equal(catalog.titles.length, 48);
+catalog.asyncPaginator();
+catalog.events.GridReady();
+assert.equal(catalog.more, false);
+assert.equal(catalog.titles[50], 'g50');
+
+var calls = [];
+catalog = grid();
+sandbox.attachCatalog(catalog, 'games', games(['a'], 'one'), function(cursor) {
+    calls.push(cursor);
+    if (cursor === 'one') {
+        catalog.asyncPaginator(); // M7 delivers demand while the HTTP call is suspended
+        return games(['a', 'b'], 'two');
+    }
+    return games(['b', 'c'], 'one');
+});
+nearEnd(true);
+assert.deepStrictEqual(catalog.titles, ['a', 'b']);
+nearEnd(true);
+nearEnd(true);
+assert.deepStrictEqual(catalog.titles, ['a', 'b']);
+catalog.asyncPaginator();
+assert.deepStrictEqual(calls, ['one', 'two']);
+assert.deepStrictEqual(catalog.titles, ['a', 'b', 'c']);
+assert.equal(catalog.more, false);
+
+['logout', 'timeout', 'closed'].forEach(function(reason) {
+    var p = grid();
+    sandbox.attachCatalog(p, 'games', games(['a'], 'one'), function() {
+        if (reason === 'logout') epoch++;
+        if (reason === 'timeout') timeout();
+        if (reason === 'closed') p.root.closed = true;
+        return games(['late']);
+    });
+    p.asyncPaginator();
+    assert.deepStrictEqual(p.titles, ['a']);
+    if (reason === 'timeout') assert.match(p.metadata.notice, /15 seconds/);
+    if (reason === 'logout') assert.equal(p.more, false);
+});
+
 // i18n: every t('...') key and every view key has an entry in lang/ru.lang; other languages get English.
 var i18n = require('../i18n');
 var keys = ['Streams', 'Videos', 'Clips']; // main.js sections, translated through a variable

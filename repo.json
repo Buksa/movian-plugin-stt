@@ -4,7 +4,7 @@
   "plugins": [
     {
       "id": "smarttwitchtv",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "type": "ecmascript",
       "apiversion": 2,
       "title": "STT for Movian",
@@ -15,7 +15,7 @@
       "homepage": "https://github.com/Buksa/movian-plugin-stt",
       "icon": "logo.svg",
       "showtimeVersion": "5.0",
-      "downloadURL": "https://github.com/Buksa/movian-plugin-stt/releases/download/v1.4.0/stt-for-movian-1.4.0.zip"
+      "downloadURL": "https://github.com/Buksa/movian-plugin-stt/releases/latest/download/stt-for-movian.zip"
     }
   ]
 }

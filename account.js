@@ -27,7 +27,12 @@ function post(path, body) {
     return request(oauth + path, {method: 'POST', postdata: body});
 }
 
-function save(value) {
+// Re-login, even as the same user, invalidates old catalog cursors. Rotation does not.
+var generation = 0;
+exports.generation = function() { return generation; };
+
+function save(value, rotated) {
+    if (!rotated) generation++;
     store.session = value;
     session = value;
     checkedAt = 0;
@@ -120,7 +125,7 @@ function refresh(value) {
     // Store the rotated refresh token before doing any further network I/O.
     var fresh = sessionValue(value.clientId, value.login, reply.data);
     fresh.userId = value.userId;
-    save(fresh);
+    save(fresh, true);
     return fresh;
 }
 

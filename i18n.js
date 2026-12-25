@@ -10,7 +10,7 @@ var tables = Object.create(null);
 var viewKeys = {
     menuHint: '← Menu   ·   OK Open', loading: 'Loading Twitch…', closeMenu: '→ Close menu',
     navAccount: 'Twitch account', navSearch: 'Search', navFavorites: 'Favorites', navStreams: 'Live streams',
-    navGames: 'Categories', navVideos: 'Videos', navClips: 'Clips',
+    navGames: 'Categories', navVideos: 'Videos', navClips: 'Clips', navExit: 'Exit',
     openChannel: 'Open channel', openCategory: 'Open category',
     channels: 'Channels:', viewersLabel: 'Viewers:', views: 'views', viewers: 'viewers',
     quality: 'Quality:', videoQuality: 'Video quality', backToPlayer: '← Back to player'
